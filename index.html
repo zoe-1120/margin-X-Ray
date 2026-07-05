@@ -1,0 +1,826 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MMC · 毛利透视镜 Margin X-Ray</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Jost:wght@400;500;600;700&family=Noto+Sans+SC:wght@400;500;700;900&display=swap" rel="stylesheet">
+<script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
+<style>
+  :root{
+    --green:#12413F; --green-deep:#0B2E2C; --green-line:#20544F;
+    --gold:#BDAF94; --gold-deep:#9A8A6E; --white:#FFFFFF; --muted:rgba(255,255,255,.6);
+    --line:rgba(189,175,148,.22);
+    --surface:rgba(255,255,255,.035);
+    --ok:#4FBE86; --amber:#E0A53A; --red:#E86B57; --dead:#9BA6AD;
+    --font-latin:"Jost","Noto Sans SC",sans-serif;
+    --font-cjk:"Noto Sans SC",sans-serif;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{
+    font-family:var(--font-cjk); color:var(--white); min-height:100vh;
+    background:
+      radial-gradient(60% 50% at 22% 0%, #16514D 0%, transparent 60%),
+      radial-gradient(120% 90% at 50% 120%, var(--green) 0%, var(--green-deep) 70%) fixed;
+  }
+  body::before{content:"";position:fixed;inset:0;pointer-events:none;opacity:.5;z-index:0;
+    background-image:radial-gradient(rgba(189,175,148,.15) 1px, transparent 1px);
+    background-size:26px 26px;}
+  .wrap{position:relative;z-index:1;max-width:1180px;margin:0 auto;padding:0 28px 30px}
+  .header{padding:52px 0 22px;text-align:center}
+  .kicker{font-family:var(--font-latin);color:var(--gold);letter-spacing:.32em;font-size:12.5px;font-weight:500;text-transform:uppercase}
+  .mark{width:44px;height:44px;margin:18px auto 6px;display:block}
+  .h-title{font-family:var(--font-latin);font-weight:700;color:var(--white);font-size:clamp(34px,5.2vw,52px);line-height:1.05;margin:6px 0 0}
+  .h-title b{font-family:var(--font-cjk);font-weight:900}
+  .tagline{margin-top:18px;color:var(--gold);font-size:15px;letter-spacing:.12em}
+  .desc{max-width:660px;margin:18px auto 0;line-height:1.9;color:var(--muted);font-size:15px}
+  .kw{display:inline-block;padding:1px 9px;margin:0 1px;font-weight:700;border-radius:4px}
+  .kw.on-white{background:var(--white);color:var(--green)}
+  .kw.on-gold{background:var(--gold);color:var(--green)}
+  h2{font-family:var(--font-latin);color:var(--gold);font-size:15px;font-weight:600;margin:0 0 12px;letter-spacing:.06em}
+  /* nav tabs */
+  .nav{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;border-top:1px solid var(--line);border-bottom:1px solid var(--line);padding:10px 0;margin:8px 0 22px}
+  .nav button{background:transparent;color:var(--muted);border:none;padding:8px 15px;border-radius:8px;font-family:var(--font-cjk);font-size:14px;font-weight:600;cursor:pointer;display:flex;align-items:center;gap:7px;letter-spacing:.02em}
+  .nav button .ic{font-size:15px}
+  .nav button:hover{color:var(--white)}
+  .nav button.on{background:linear-gradient(var(--gold),var(--gold-deep));color:var(--green)}
+  /* hero */
+  .hero{background:linear-gradient(160deg,rgba(189,175,148,.14),rgba(255,255,255,.03));border:1px solid var(--gold);border-radius:16px;padding:22px 26px;margin-bottom:14px;text-align:center}
+  .hero .hero-lbl{color:var(--gold);font-size:13px;letter-spacing:.12em;margin-bottom:6px}
+  .hero .hero-val{font-family:var(--font-latin);font-weight:700;font-size:clamp(40px,6vw,58px);line-height:1;color:var(--white);font-variant-numeric:tabular-nums}
+  .hero .hero-val.neg{color:var(--red)} .hero .hero-val.warn{color:var(--amber)} .hero .hero-val.ok{color:var(--ok)}
+  .hero .hero-sub{color:var(--muted);font-size:13.5px;margin-top:10px}
+  /* big alert */
+  .alert{border-radius:14px;padding:16px 20px;margin-bottom:14px;font-size:16px;line-height:1.7;display:flex;align-items:center;gap:14px}
+  .alert .ic{font-size:26px;flex:none}
+  .alert.red{background:rgba(232,107,87,.12);border:1px solid var(--red)}
+  .alert.red b{color:var(--red)}
+  .alert.ok{background:rgba(79,190,134,.10);border:1px solid rgba(79,190,134,.5)}
+  .alert.ok b{color:var(--ok)}
+  /* summary */
+  .summary{background:var(--surface);border:1px solid var(--line);border-left:3px solid var(--gold);border-radius:12px;padding:16px 20px;margin-bottom:14px;font-size:15px;line-height:2}
+  .summary .lead{color:var(--gold);font-family:var(--font-latin);font-size:12.5px;letter-spacing:.14em;text-transform:uppercase;margin-bottom:6px}
+  .summary b.red{color:var(--red)} .summary b.gold{color:var(--gold)} .summary b.amber{color:var(--amber)} .summary b.ok{color:var(--ok)}
+  /* mini stats */
+  .mini{display:grid;grid-template-columns:repeat(5,1fr);gap:12px;margin-bottom:14px}
+  .mini .m{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+  .mini .m .k{color:var(--gold);font-size:11.5px;letter-spacing:.04em;margin-bottom:6px}
+  .mini .m .v{font-family:var(--font-latin);font-size:22px;font-weight:700;font-variant-numeric:tabular-nums}
+  .mini .m .s{color:var(--muted);font-size:11px;margin-top:3px}
+  .mini .m.warn .v{color:var(--amber)} .mini .m.red .v{color:var(--red)} .mini .m.ok .v{color:var(--ok)}
+  .panel{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:20px 22px;margin-bottom:22px}
+  .panel .phd{display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:10px}
+  .muted{color:var(--muted);font-size:12.5px}
+  .hint{color:rgba(255,255,255,.45);font-size:12px;margin-top:8px}
+  .lead-note{color:var(--muted);font-size:13.5px;line-height:1.8;margin-bottom:14px}
+  .lead-note b{color:var(--gold)}
+  .params{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-top:6px}
+  .params label{display:block;color:var(--gold);font-size:12px;margin-bottom:5px;letter-spacing:.04em}
+  select,input{font-family:var(--font-latin);background:rgba(0,0,0,.22);color:#fff;border:1px solid var(--line);border-radius:6px;padding:8px;font-size:13px;width:100%}
+  input.name{font-family:var(--font-cjk);text-align:left;min-width:96px}
+  .toolbar{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:12px}
+  button.btn{font-family:var(--font-latin);background:linear-gradient(var(--gold),var(--gold-deep));color:var(--green);border:none;padding:10px 18px;border-radius:8px;font-weight:700;font-size:13.5px;cursor:pointer;letter-spacing:.04em}
+  button.ghost{background:transparent;color:var(--gold);border:1px solid var(--gold)}
+  button.link{background:transparent;color:var(--red);border:none;padding:6px 8px;font-size:12px;cursor:pointer}
+  button.btn:hover,button.ghost:hover{opacity:.9}
+  .tblwrap{overflow-x:auto}
+  table{width:100%;border-collapse:collapse;font-size:12.5px}
+  th{color:var(--gold);text-align:right;padding:9px 7px;border-bottom:1px solid var(--line);font-weight:600;white-space:nowrap;letter-spacing:.02em}
+  th.l,td.l{text-align:left}
+  td{padding:6px 7px;border-bottom:1px solid rgba(255,255,255,.06);text-align:right;white-space:nowrap}
+  tr.r-loss td{background:rgba(232,107,87,.12)}
+  tr.r-thin td{background:rgba(224,165,58,.09)}
+  tr.r-cow td{background:rgba(79,190,134,.07)}
+  td input{min-width:52px;padding:6px 6px}
+  .res{font-family:var(--font-latin);color:var(--gold);font-weight:700;font-variant-numeric:tabular-nums}
+  .res.pos{color:var(--ok)} .res.neg{color:var(--red)} .res.warn{color:var(--amber)}
+  .st{font-weight:700;text-align:center;font-family:var(--font-cjk);white-space:nowrap}
+  .st-cow{color:var(--ok)} .st-thin{color:var(--amber)} .st-loss{color:var(--red)} .st-ok{color:var(--white)}
+  .dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:5px;vertical-align:middle}
+  .dot.ok{background:var(--ok)} .dot.thin{background:var(--amber)} .dot.loss{background:var(--red)}
+  .advice{color:var(--muted);font-size:11.5px;text-align:left;white-space:normal;min-width:190px;line-height:1.5}
+  /* cards */
+  .cards2{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:18px}
+  .cbox{background:rgba(0,0,0,.18);border:1px solid var(--line);border-radius:12px;padding:16px 18px;border-top:3px solid var(--gold)}
+  .cbox.cow{border-top-color:var(--ok)} .cbox.loss{border-top-color:var(--red)}
+  .cbox .ct{color:var(--white);font-weight:700;font-size:15px;margin-bottom:10px;display:flex;align-items:center;gap:8px}
+  .cbox .ci{font-size:14px;color:var(--muted);line-height:1.9;margin:4px 0}
+  .cbox .ci b{color:var(--white)} .cbox .ci b.pos{color:var(--ok)} .cbox .ci b.neg{color:var(--red)} .cbox .ci b.g{color:var(--gold)}
+  .cbox .empty{color:var(--dead);font-size:13px}
+  /* scenario */
+  .sc-top{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:16px}
+  .sc-cur{background:rgba(0,0,0,.18);border:1px solid var(--line);border-radius:12px;padding:16px 18px;font-size:14px;line-height:2}
+  .sc-cur .k{color:var(--gold)} .sc-cur b{font-family:var(--font-latin);font-variant-numeric:tabular-nums}
+  .slider-row{margin:18px 0}
+  .slider-row label{display:flex;justify-content:space-between;color:var(--gold);font-size:13px;margin-bottom:8px}
+  .slider-row label b{font-family:var(--font-latin);color:var(--white);font-size:15px}
+  input[type=range]{width:100%;accent-color:var(--gold);padding:0}
+  .sc-out{border-radius:14px;padding:20px 22px;text-align:center;margin-top:6px}
+  .sc-out.ok{background:rgba(79,190,134,.10);border:1px solid rgba(79,190,134,.5)}
+  .sc-out.thin{background:rgba(224,165,58,.10);border:1px solid var(--amber)}
+  .sc-out.loss{background:rgba(232,107,87,.12);border:1px solid var(--red)}
+  .sc-out .big{font-family:var(--font-latin);font-size:34px;font-weight:700;font-variant-numeric:tabular-nums;line-height:1.1}
+  .sc-out.ok .big{color:var(--ok)} .sc-out.thin .big{color:var(--amber)} .sc-out.loss .big{color:var(--red)}
+  .sc-out .say{font-size:16px;margin-top:10px;line-height:1.6}
+  .sc-out .sub{color:var(--muted);font-size:13px;margin-top:6px}
+  .floor-line{color:var(--muted);font-size:13px;margin-top:14px;line-height:1.8}
+  .floor-line b{color:var(--gold);font-family:var(--font-latin)}
+  /* advice list */
+  .todo{background:rgba(0,0,0,.2);border:1px solid var(--line);border-left:3px solid var(--gold);border-radius:8px;padding:12px 15px;margin:9px 0;font-size:14px;line-height:1.7}
+  .todo.red{border-left-color:var(--red)} .todo.amber{border-left-color:var(--amber)} .todo.ok{border-left-color:var(--ok)}
+  .todo b{color:var(--white)} .todo .tag{font-family:var(--font-latin);font-size:11px;letter-spacing:.1em;text-transform:uppercase;padding:2px 8px;border-radius:5px;margin-right:8px}
+  .todo .tag.red{background:rgba(232,107,87,.2);color:var(--red)}
+  .todo .tag.amber{background:rgba(224,165,58,.18);color:var(--amber)}
+  .todo .tag.ok{background:rgba(79,190,134,.16);color:var(--ok)}
+  .todo span.m{color:var(--muted)}
+  /* upload */
+  .drop{border:1.5px dashed var(--gold-deep);border-radius:12px;padding:24px 20px;text-align:center;cursor:pointer;transition:.18s;background:rgba(189,175,148,.04)}
+  .drop:hover,.drop.over{border-color:var(--gold);background:rgba(189,175,148,.12)}
+  .drop .big{font-family:var(--font-latin);color:var(--white);font-size:16px;font-weight:600;margin-bottom:4px}
+  .drop .big b{color:var(--gold)}
+  .drop .sm{color:var(--muted);font-size:12.5px}
+  .drop svg{width:32px;height:32px;margin-bottom:8px;opacity:.85}
+  .divider{display:flex;align-items:center;gap:12px;color:rgba(255,255,255,.4);font-size:12px;margin:18px 0}
+  .divider::before,.divider::after{content:"";flex:1;height:1px;background:var(--line)}
+  textarea{width:100%;height:88px;background:rgba(0,0,0,.22);color:#fff;border:1px solid var(--line);border-radius:8px;padding:12px;font-family:ui-monospace,monospace;font-size:12.5px;resize:vertical}
+  .upmsg{color:var(--ok);font-size:13px;margin-top:8px;min-height:18px}
+  details summary{cursor:pointer;color:var(--gold);font-family:var(--font-latin);font-size:15px;font-weight:600;letter-spacing:.06em;margin-bottom:6px}
+  .helpgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:10px;margin-top:12px}
+  .helpgrid div{background:rgba(0,0,0,.18);border:1px solid var(--line);border-radius:8px;padding:11px 13px;font-size:12.5px;color:var(--muted);line-height:1.6}
+  .helpgrid b{color:var(--gold)}
+  /* confirm modal */
+  .mask{position:fixed;inset:0;background:rgba(5,20,19,.72);backdrop-filter:blur(3px);z-index:50;display:none;align-items:flex-start;justify-content:center;padding:40px 16px;overflow:auto}
+  .mask.show{display:flex}
+  .modal{background:#0E3634;border:1px solid var(--gold);border-radius:16px;max-width:680px;width:100%;padding:26px 28px}
+  .modal h3{font-family:var(--font-cjk);color:var(--white);font-size:20px;font-weight:900;margin-bottom:4px}
+  .modal .msub{color:var(--muted);font-size:13.5px;line-height:1.7;margin-bottom:18px}
+  .modal .msub b{color:var(--gold)}
+  .maprow{display:grid;grid-template-columns:118px 1fr;gap:12px;align-items:center;padding:11px 0;border-bottom:1px solid rgba(255,255,255,.07)}
+  .maprow .fld{display:flex;align-items:center;gap:8px;font-size:14px;font-weight:600}
+  .maprow .fld .req{color:var(--red);font-size:11px}
+  .maprow .pick select{margin-bottom:5px}
+  .maprow .prev{color:var(--muted);font-size:11.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .maprow .prev b{color:var(--ok);font-family:var(--font-latin)}
+  .maprow.miss .fld{color:var(--amber)}
+  .modal .mwarn{background:rgba(224,165,58,.1);border:1px solid rgba(224,165,58,.45);border-radius:10px;padding:11px 14px;color:#EED9AE;font-size:13px;line-height:1.7;margin:14px 0}
+  .modal .mwarn.err{background:rgba(232,107,87,.12);border-color:var(--red);color:#f3b6ab}
+  .modal .mbtns{display:flex;gap:10px;justify-content:flex-end;margin-top:18px}
+  /* footer */
+  .footer{padding:34px 0 18px}
+  .notch{display:flex;align-items:center;gap:16px;color:var(--gold);font-family:var(--font-latin);font-size:11.5px;letter-spacing:.24em;text-transform:uppercase}
+  .notch .bar{flex:1;height:1px;background:var(--gold);position:relative;opacity:.7}
+  .notch .bar::after{content:"";position:absolute;right:0;top:-4px;width:1px;height:9px;background:var(--gold)}
+  .notch .bar.left::after{left:0;right:auto}
+  .copy{text-align:center;margin-top:20px;font-size:14px;color:var(--gold)}
+  .copy b{color:var(--white);font-weight:700}
+  .copy .sub{display:block;margin-top:6px;font-size:11.5px;color:var(--muted);letter-spacing:.2em}
+  @media(max-width:860px){.mini{grid-template-columns:repeat(2,1fr)}.params{grid-template-columns:1fr}.cards2,.sc-top{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header class="header">
+    <div class="kicker">MMC × AI · 毛利透视镜</div>
+    <svg class="mark" viewBox="0 0 48 48" fill="none">
+      <path d="M6 30 L18 40 L42 8" stroke="url(#g)" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M34 8 H42 V16" stroke="url(#g)" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+      <defs><linearGradient id="g" x1="6" y1="8" x2="42" y2="40">
+        <stop stop-color="#D8CBA9"/><stop offset="1" stop-color="#9A8A6E"/>
+      </linearGradient></defs>
+    </svg>
+    <h1 class="h-title">毛利<b>透视镜</b></h1>
+    <div class="tagline">Margin X-Ray · 报价不要亏本 · 老板一眼看得懂</div>
+    <p class="desc">丢进<span class="kw on-gold">销售 / 报价明细</span>，自动透视每个产品的<span class="kw on-white">真实毛利</span>——哪个在亏本、底价该报多少、客户砍价到哪就亏，一屏说清。</p>
+  </header>
+
+  <nav class="nav" id="nav"></nav>
+
+  <div id="view"></div>
+
+  <!-- ===== data / upload (always visible) ===== -->
+  <div class="panel">
+    <details id="dataDetails">
+      <summary>📥 数据来源 · 上传 / 粘贴 / 手动</summary>
+      <p class="lead-note" style="margin-top:12px">把你系统导出的<b>销售明细或报价单</b>直接丢进来就行，不用特地整理格式。App 会自动挑对分页、认出中英文栏位（售价 / Unit Price、成本 / Cost…），认完先给你<b>一个确认屏</b>——绝不把成本和售价认反。</p>
+      <div class="drop" id="drop">
+        <svg viewBox="0 0 24 24" fill="none" stroke="#BDAF94" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 16V4M12 4l-4 4M12 4l4 4"/><path d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2"/>
+        </svg>
+        <div class="big">拖 <b>Excel / CSV</b> 到这里，或点击选择</div>
+        <div class="sm">支持 .xlsx / .xls / .csv · 多分页会自动挑对表 · 中英文栏位都认</div>
+        <input type="file" id="fileInput" accept=".xlsx,.xls,.csv" style="display:none">
+      </div>
+      <div class="upmsg" id="uploadMsg"></div>
+      <div class="divider">或 粘贴表格 / 手动录入</div>
+      <textarea id="pasteBox" placeholder="从 Excel 复制整块粘贴（含表头）。示例：&#10;产品	售价	成本	数量	账期&#10;招牌鱼丸	12	7.5	500	60"></textarea>
+      <div class="toolbar" style="margin-top:10px">
+        <button class="btn" onclick="parsePaste()">解析粘贴内容</button>
+        <button class="ghost" onclick="loadSample()">载入示例数据</button>
+        <button class="ghost" onclick="addRow()">+ 加一行</button>
+        <button class="link" onclick="clearAll()">清空</button>
+        <span class="muted" id="parseMsg"></span>
+      </div>
+      <div class="tblwrap" style="margin-top:8px">
+        <table id="editTbl">
+          <thead><tr>
+            <th class="l">产品</th><th class="l">客户</th><th class="l">类别</th>
+            <th>售价 RM</th><th>成本 RM</th><th>数量</th><th>账期(天)</th><th></th>
+          </tr></thead>
+          <tbody id="editBody"></tbody>
+        </table>
+      </div>
+    </details>
+  </div>
+
+  <!-- ===== settings ===== -->
+  <div class="panel">
+    <details>
+      <summary>⚙️ 红线设置</summary>
+      <p class="lead-note" style="margin-top:12px">设一次就好。<b>红线毛利率</b>以下算“危险单”，<b>目标毛利率</b>是理想报价。账期会偷偷吃毛利，用<b>资金成本</b>把它换算进去。</p>
+      <div class="params">
+        <div><label>红线毛利率（低于=危险）</label><input type="number" id="floorMargin" value="10" min="0" max="90" onchange="setParam()"><div class="hint">毛利率低过这条线就亮黄灯</div></div>
+        <div><label>目标毛利率（理想报价）</label><input type="number" id="targetMargin" value="25" min="0" max="95" onchange="setParam()"><div class="hint">建议价按这个算</div></div>
+        <div><label>账期资金成本（年化 %）</label><input type="number" id="capitalRate" value="12" min="0" max="60" onchange="setParam()"><div class="hint">给客户账期 = 变相打折</div></div>
+      </div>
+    </details>
+  </div>
+
+  <footer class="footer">
+    <div class="notch">
+      <span>MMC × AI</span>
+      <span class="bar left"></span>
+      <span class="bar"></span>
+      <span>2026</span>
+    </div>
+    <div class="copy">
+      © <b>MMC Financial Planning</b> · 毛利透视镜 Margin X-Ray
+    </div>
+  </footer>
+
+</div>
+
+<!-- ===== column-mapping confirm modal ===== -->
+<div class="mask" id="mapMask">
+  <div class="modal">
+    <h3>确认一下再算 —— 别把成本和售价认反</h3>
+    <div class="msub">我从 <b id="mapFile"></b> 自动认了这些列。<b>售价</b>和<b>成本</b>一旦认反，亏本会显示成赚钱。请看一眼预览值对不对，改一下就点确认。</div>
+    <div id="mapRows"></div>
+    <div class="mwarn" id="mapWarn"></div>
+    <div class="mbtns">
+      <button class="link" onclick="closeMap()">取消</button>
+      <button class="btn" id="mapConfirm" onclick="confirmMap()">确认，开始透视 →</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const LS_KEY = 'margin_xray_v1';
+const $ = id => document.getElementById(id);
+const num = v => { if(v==null) return 0; const n = parseFloat(String(v).replace(/[^0-9.\-]/g,'')); return isFinite(n)?n:0; };
+function money(n){ const r = Math.round(n); return (r<0?'-RM ':'RM ') + Math.abs(r).toLocaleString('en-US'); }
+function money2(n){ return (n<0?'-RM ':'RM ') + Math.abs(n).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2}); }
+function pct(n){ return (n*100).toFixed(1) + '%'; }
+function escapeHtml(s){ return String(s).replace(/[&<>"]/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[m])); }
+
+let state = load();
+let pending = null;   // pending column-mapping detection
+let scPick = 0;       // scenario selected row index
+let scVal = null;     // scenario current quote price
+
+function blankRow(){ return {product:'', customer:'', category:'', price:0, cost:0, qty:1, terms:0}; }
+function load(){
+  try{ const s = JSON.parse(localStorage.getItem(LS_KEY)); if(s && s.rows) return migrate(s); }catch(e){}
+  return { floorMargin:10, targetMargin:25, capitalRate:12, tab:'overview', bundle:{on:{},qty:{}}, rows:[ blankRow() ] };
+}
+function migrate(s){
+  if(s.floorMargin==null) s.floorMargin=10;
+  if(s.targetMargin==null) s.targetMargin=25;
+  if(s.capitalRate==null) s.capitalRate=12;
+  if(!s.tab || s.tab==='category') s.tab='overview';
+  if(!s.bundle) s.bundle={on:{},qty:{}};
+  s.rows = s.rows.map(r=>Object.assign(blankRow(), r));
+  return s;
+}
+function save(){ localStorage.setItem(LS_KEY, JSON.stringify(state)); }
+
+/* ---------- core margin math ---------- */
+// per-row true margin (after hidden term-financing cost), traffic-light status
+function calc(r){
+  const price = num(r.price), cost = num(r.cost), qty = num(r.qty)||1, terms = num(r.terms);
+  const termCost = terms>0 && price>0 ? price * (terms/365) * (state.capitalRate/100) : 0;
+  const unitGross = price - cost - termCost;
+  const margin = price>0 ? unitGross/price : 0;
+  const totalGross = unitGross * qty;
+  const totalRev = price * qty;
+  const floorPrice  = state.floorMargin<100  ? cost/(1-state.floorMargin/100)  : cost;
+  const targetPrice = state.targetMargin<100 ? cost/(1-state.targetMargin/100) : cost;
+  let status = 'ok';
+  if(price<=0 || cost<=0){ status='blank'; }
+  else if(unitGross < 0) status='loss';
+  else if(margin*100 < state.floorMargin) status='thin';
+  else status='ok';
+  return {price,cost,qty,terms,termCost,unitGross,margin,totalGross,totalRev,floorPrice,targetPrice,status};
+}
+function activeRows(){ return state.rows.map((r,i)=>({r,i,c:calc(r)})).filter(x=>x.c.status!=='blank'); }
+const ST = {
+  loss:{lbl:'亏本',cls:'loss',advice:'卖一件亏一件 —— 必须涨价或停掉'},
+  thin:{lbl:'低过红线',cls:'thin',advice:'毛利太薄，别再让价；成本一涨就亏'},
+  ok:{lbl:'安全',cls:'ok',advice:'毛利健康，可放心报'},
+};
+
+/* ---------- nav ---------- */
+const TABS = [
+  {id:'overview', ic:'📊', name:'报价体检'},
+  {id:'bundle',   ic:'🧾', name:'组合报价单'},
+  {id:'pricing',  ic:'💰', name:'定价推荐'},
+  {id:'scenario', ic:'🎯', name:'场景分析'},
+  {id:'advice',   ic:'📣', name:'销售建议'},
+  {id:'alert',    ic:'⚠️', name:'异常告警'},
+];
+function renderNav(){
+  $('nav').innerHTML = TABS.map(t=>`<button class="${state.tab===t.id?'on':''}" onclick="setTab('${t.id}')"><span class="ic">${t.ic}</span>${t.name}</button>`).join('');
+}
+function setTab(id){ state.tab=id; save(); render(); }
+
+/* ---------- master render ---------- */
+function render(){
+  renderNav();
+  renderEdit();
+  const A = activeRows();
+  let html='';
+  if(!A.length){ $('view').innerHTML = emptyState(); return; }
+  switch(state.tab){
+    case 'overview': html=viewOverview(A); break;
+    case 'bundle':   html=viewBundle(A); break;
+    case 'pricing':  html=viewPricing(A); break;
+    case 'scenario': html=viewScenario(A); break;
+    case 'advice':   html=viewAdvice(A); break;
+    case 'alert':    html=viewAlert(A); break;
+  }
+  $('view').innerHTML = html;
+  if(state.tab==='scenario') bindScenario(A);
+  if(state.tab==='bundle') bindBundle(A);
+}
+function emptyState(){
+  return `<div class="panel" style="text-align:center;padding:40px 22px">
+    <div style="font-size:34px;margin-bottom:10px">🔍</div>
+    <div style="font-size:17px;color:#fff;font-weight:700;margin-bottom:6px">还没有数据</div>
+    <div class="muted" style="margin-bottom:16px">上传销售/报价明细，或先看看示例长什么样</div>
+    <button class="btn" onclick="loadSample()">载入示例数据</button>
+  </div>`;
+}
+
+/* ---------- 1. 报价体检 ---------- */
+function viewOverview(A){
+  const n=A.length;
+  const loss=A.filter(x=>x.c.status==='loss'), thin=A.filter(x=>x.c.status==='thin');
+  const safe=A.filter(x=>x.c.status==='ok');
+  const rate = n ? safe.length/n : 0;
+  // avg gross margin (per-quote quality, NOT a profit total)
+  const totRev=A.reduce((s,x)=>s+x.c.totalRev,0), totGross=A.reduce((s,x)=>s+x.c.totalGross,0);
+  const avgMargin = totRev>0 ? totGross/totRev : 0;
+  const heroCls = rate>=0.8?'ok':(rate>=0.5?'warn':'neg');
+  // big alert
+  let alert;
+  if(loss.length){
+    const worst=[...loss].sort((a,b)=>a.c.margin-b.c.margin)[0];
+    alert=`<div class="alert red"><span class="ic">🩸</span><div>有 <b>${loss.length} 个产品报价在亏本</b>，卖一件亏一件。最危险的是 <b>${escapeHtml(worst.r.product||'（未命名）')}</b>（售价 ${money2(worst.c.price)} < 成本 ${money2(worst.c.cost)}）。<span class="muted">→ 去「异常告警」看清单</span></div></div>`;
+  }else if(thin.length){
+    alert=`<div class="alert" style="background:rgba(224,165,58,.1);border:1px solid var(--amber)"><span class="ic" >⚠️</span><div>没有亏本单，但有 <b style="color:var(--amber)">${thin.length} 个产品报价低过红线</b>，别再让价了。</div></div>`;
+  }else{
+    alert=`<div class="alert ok"><span class="ic">✅</span><div>全部产品报价都在红线以上，<b>这批报价可以放心出</b>。</div></div>`;
+  }
+  // one-liner (quoting language, no revenue/profit totals)
+  const cows=[...A].filter(x=>x.c.status==='ok').sort((a,b)=>b.c.margin-a.c.margin);
+  const sumParts=[];
+  sumParts.push(`一共 <b class="gold">${n}</b> 个产品报价，<b class="ok">${safe.length}</b> 个安全达标（占 <b class="gold">${(rate*100).toFixed(0)}%</b>）。`);
+  if(loss.length) sumParts.push(`<b class="red">${loss.map(x=>escapeHtml(x.r.product||'—')).slice(0,3).join('、')}</b> 在亏本 —— 先涨价或停掉。`);
+  if(thin.length) sumParts.push(`另有 <b class="amber">${thin.length}</b> 个贴着红线，客户再砍就亏，别让价。`);
+  if(cows.length) sumParts.push(`最能报的是 <b class="ok">${escapeHtml(cows[0].r.product||'—')}</b>（毛利率 ${pct(cows[0].c.margin)}），销售多往这个带。`);
+  return `
+  <div class="hero">
+    <div class="hero-lbl">这批报价 · 体检达标率</div>
+    <div class="hero-val ${heroCls}">${(rate*100).toFixed(0)}%</div>
+    <div class="hero-sub">${n} 个产品 · ${safe.length} 安全 · ${loss.length} 亏本 · ${thin.length} 低过红线</div>
+  </div>
+  ${alert}
+  <div class="summary"><div class="lead">老板一句话</div>${sumParts.join(' ')}</div>
+  <div class="mini">
+    <div class="m"><div class="k">产品数</div><div class="v">${n}</div></div>
+    <div class="m ${safe.length?'ok':''}"><div class="k">安全达标</div><div class="v">${safe.length}</div><div class="s">红线以上</div></div>
+    <div class="m ${loss.length?'red':''}"><div class="k">亏本</div><div class="v">${loss.length}</div><div class="s">卖一件亏一件</div></div>
+    <div class="m ${thin.length?'warn':''}"><div class="k">低过红线</div><div class="v">${thin.length}</div><div class="s">毛利太薄</div></div>
+    <div class="m"><div class="k">平均毛利率</div><div class="v ${avgMargin*100<state.floorMargin?'warn':''}">${pct(avgMargin)}</div><div class="s">这批报价质量</div></div>
+  </div>`;
+}
+
+/* ---------- 2. 组合报价单（混合毛利 · X-Ray 独门） ---------- */
+function viewBundle(A){
+  return `
+  <div class="panel">
+    <div class="phd"><h2>组合报价单 —— 一张单别被引流品拖亏</h2></div>
+    <p class="lead-note">勾选要放进<b>同一张报价单</b>的产品、填这单的数量。下面实时算这张单的<b>混合毛利率</b>：一个亏本引流品，可能把整单从赚拖到亏。</p>
+    <div id="bundleResult"></div>
+    <div class="tblwrap" style="margin-top:14px"><table>
+      <thead><tr><th style="text-align:center">放入</th><th class="l">产品</th><th>单价</th><th>成本</th><th>单件毛利率</th><th>本单数量</th><th>本行毛利</th></tr></thead>
+      <tbody id="bundleBody"></tbody>
+    </table></div>
+  </div>`;
+}
+function bindBundle(A){ renderBundle(A); }
+function bInc(i){ return state.bundle.on[i]!==false; }
+function bQty(i,d){ const q=state.bundle.qty[i]; return q!=null?q:d; }
+function bToggle(i,on){ state.bundle.on[i]=on; save(); renderBundle(activeRows()); }
+function bSetQty(i,v){ state.bundle.qty[i]=num(v); save(); renderBundleResult(activeRows()); } // keep input focus: don't redraw body
+function renderBundle(A){
+  const body=$('bundleBody'); if(!body) return;
+  body.innerHTML=A.map(x=>{
+    const inc=bInc(x.i); const q=bQty(x.i,x.c.qty);
+    const lineGross=x.c.unitGross*q;
+    return `<tr class="${inc?'':'dim'}">
+      <td style="text-align:center"><input type="checkbox" ${inc?'checked':''} onchange="bToggle(${x.i},this.checked)" style="width:auto"></td>
+      <td class="l">${escapeHtml(x.r.product||'（未命名）')}</td>
+      <td>${money2(x.c.price)}</td><td>${money2(x.c.cost)}</td>
+      <td class="res ${x.c.margin<0?'neg':(x.c.margin*100<state.floorMargin?'warn':'')}">${pct(x.c.margin)}</td>
+      <td><input type="number" value="${q}" oninput="bSetQty(${x.i},this.value)" style="min-width:70px"></td>
+      <td class="res ${lineGross<0?'neg':'pos'}">${money(lineGross)}</td>
+    </tr>`;
+  }).join('');
+  renderBundleResult(A);
+}
+function renderBundleResult(A){
+  const el=$('bundleResult'); if(!el) return;
+  const inc=A.filter(x=>bInc(x.i));
+  if(!inc.length){ el.innerHTML='<div class="sc-out thin"><div class="say">还没勾选产品放进这张报价单</div></div>'; return; }
+  let totRev=0, totGross=0, effCost=0, posRev=0, posGross=0; const losers=[];
+  inc.forEach(x=>{ const q=bQty(x.i,x.c.qty); const lg=x.c.unitGross*q;
+    totRev+=x.c.price*q; totGross+=lg; effCost+=(x.c.cost+x.c.termCost)*q;
+    if(x.c.unitGross<0){ losers.push({name:x.r.product||'—', g:lg}); }
+    else { posRev+=x.c.price*q; posGross+=lg; } });
+  const margin=totRev>0?totGross/totRev:0;
+  const marginNoLoser=posRev>0?posGross/posRev:0;
+  const floorTotal=state.floorMargin<100?effCost/(1-state.floorMargin/100):effCost;
+  const cls=totGross<0?'loss':(margin*100<state.floorMargin?'thin':'ok');
+  const say = totGross<0
+    ? `整单在亏 <b>${money(-totGross)}</b> —— 这张单不能这样报`
+    : (margin*100<state.floorMargin
+      ? `整单只赚 <b>${money(totGross)}</b>，混合毛利率低过红线 —— 很勉强`
+      : `整单赚 <b>${money(totGross)}</b> —— 可以报`);
+  let warn='';
+  if(losers.length){
+    const drag=losers.reduce((s,l)=>s+l.g,0);
+    warn=`<div class="floor-line" style="color:#f3b6ab">⚠ <b style="color:var(--red)">${losers.map(l=>escapeHtml(l.name)).join('、')}</b> 在亏本，拖累整单 <b style="color:var(--red)">${money(-drag)}</b>。抽掉它们，这单混合毛利率会从 ${pct(margin)} 回到 <b style="color:var(--ok)">${pct(marginNoLoser)}</b>。要么涨它的价，要么用其它产品的利润把它盖住。</div>`;
+  }
+  el.innerHTML=`
+    <div class="sc-out ${cls}">
+      <div class="big">${pct(margin)}</div>
+      <div class="say">${say}</div>
+      <div class="sub">${inc.length} 个产品 · 整单营业额 ${money(totRev)} · 整单毛利 ${money(totGross)}</div>
+    </div>
+    <div class="floor-line">💡 这张单的<b>最低总价</b>（守住红线 ${state.floorMargin}%）＝ <b>${money(floorTotal)}</b>。客户砍到这以下，就别接整单。</div>
+    ${warn}`;
+}
+
+/* ---------- 3. 定价推荐 ---------- */
+function viewPricing(A){
+  const below=A.filter(x=>x.c.price < x.c.floorPrice - 0.005);
+  const rows=A.map(x=>{
+    const c=x.c; const belowFloor=c.price < c.floorPrice-0.005;
+    const st=c.status==='loss'?ST.loss:(c.status==='thin'?ST.thin:ST.ok);
+    const verdict = belowFloor
+      ? `<b style="color:var(--red)">现价低于底价，${c.price<c.cost?'直接亏本':'低过红线'}</b>`
+      : `<span style="color:var(--ok)">现价安全</span>`;
+    return `<tr class="r-${st.cls}"><td class="l">${escapeHtml(x.r.product||'（未命名）')}</td>
+      <td>${money2(c.price)}</td><td>${money2(c.cost)}</td>
+      <td class="res ${c.margin<0?'neg':(c.margin*100<state.floorMargin?'warn':'')}">${pct(c.margin)}</td>
+      <td class="res">${money2(c.floorPrice)}</td>
+      <td class="res pos">${money2(c.targetPrice)}</td>
+      <td class="advice">${verdict}</td></tr>`;
+  }).join('');
+  const note = below.length
+    ? `<div class="alert red" style="margin-bottom:14px"><span class="ic">💰</span><div>有 <b>${below.length} 个产品报价低于底价</b>，正在侵蚀利润。按下表的<b>建议价</b>调上去，或至少守住<b>底价</b>。</div></div>`
+    : `<div class="alert ok" style="margin-bottom:14px"><span class="ic">✅</span><div>所有产品报价都在底价之上。</div></div>`;
+  return `${note}
+  <div class="panel">
+    <p class="lead-note"><b>底价</b>＝守住红线毛利率(${state.floorMargin}%)的最低报价，再低就危险。<b>建议价</b>＝达到目标毛利率(${state.targetMargin}%)的理想报价。</p>
+    <div class="tblwrap"><table>
+      <thead><tr><th class="l">产品</th><th>现价</th><th>成本</th><th>当前毛利率</th><th>底价(红线)</th><th>建议价(目标)</th><th class="l">结论</th></tr></thead>
+      <tbody>${rows}</tbody>
+    </table></div>
+  </div>`;
+}
+
+/* ---------- 4. 场景分析（议价模拟） ---------- */
+function viewScenario(A){
+  if(scPick>=A.length) scPick=0;
+  const opts=A.map((x,i)=>`<option value="${i}" ${i===scPick?'selected':''}>${escapeHtml(x.r.product||'（未命名）')}</option>`).join('');
+  return `
+  <div class="panel">
+    <div class="phd"><h2>议价模拟器 —— 客户砍到哪就开始亏</h2></div>
+    <p class="lead-note">选一个产品，拖动报价，看毛利实时变色。<b>绿</b>=安全，<b>黄</b>=低过红线，<b>红</b>=亏本。</p>
+    <div style="max-width:340px;margin-bottom:6px">
+      <label style="color:var(--gold);font-size:12px;display:block;margin-bottom:5px">选产品</label>
+      <select id="scSel">${opts}</select>
+    </div>
+    <div id="scBody"></div>
+  </div>`;
+}
+function bindScenario(A){
+  $('scSel').addEventListener('change', e=>{ scPick=+e.target.value; scVal=null; renderScBody(A); });
+  scVal=null; renderScBody(A);
+}
+function renderScBody(A){
+  const x=A[scPick]; const c=x.c;
+  if(scVal==null) scVal=c.price;
+  const min=Math.max(0, Math.round(c.cost*0.7)), max=Math.max(Math.round(c.price*1.4), Math.round(c.targetPrice*1.1), 1);
+  const price=scVal;
+  const termCost = c.terms>0 && price>0 ? price*(c.terms/365)*(state.capitalRate/100) : 0;
+  const unitGross = price - c.cost - termCost;
+  const margin = price>0?unitGross/price:0;
+  const totalGross = unitGross*c.qty;
+  const cls = unitGross<0?'loss':(margin*100<state.floorMargin?'thin':'ok');
+  const say = unitGross<0
+    ? `报到 <b>${money2(price)}</b>，你<b>亏 ${money2(-unitGross)}/件</b>——别接`
+    : (margin*100<state.floorMargin
+      ? `报到 <b>${money2(price)}</b>，只赚 ${money2(unitGross)}/件，<b>低过红线</b>——很勉强`
+      : `报到 <b>${money2(price)}</b>，还赚 ${money2(unitGross)}/件——可以接`);
+  const discFromList = c.price>0 ? (1-price/c.price)*100 : 0;
+  $('scBody').innerHTML=`
+    <div class="sc-top">
+      <div class="sc-cur">
+        <div class="k">原报价 · Current</div>
+        <div>成本 <b>${money2(c.cost)}</b> · 数量 <b>${c.qty}</b> · 账期 <b>${c.terms} 天</b></div>
+        <div>原价 <b>${money2(c.price)}</b> → 毛利率 <b>${pct(c.margin)}</b></div>
+        <div style="color:var(--muted);font-size:12.5px;margin-top:6px">账期资金成本吃掉 ${money2(c.termCost)}/件</div>
+      </div>
+      <div class="sc-cur">
+        <div class="k">红线速查</div>
+        <div>底价（红线 ${state.floorMargin}%）<b style="color:var(--gold)">${money2(c.floorPrice)}</b></div>
+        <div>建议价（目标 ${state.targetMargin}%）<b style="color:var(--gold)">${money2(c.targetPrice)}</b></div>
+        <div>保本价（不赚不亏）<b style="color:var(--gold)">${money2(c.cost)}</b></div>
+      </div>
+    </div>
+    <div class="slider-row">
+      <label><span>把报价拖到 →</span><b>${money2(price)}${discFromList>0.5?`（比原价低 ${discFromList.toFixed(0)}%）`:(discFromList<-0.5?`（比原价高 ${(-discFromList).toFixed(0)}%）`:'')}</b></label>
+      <input type="range" id="scRange" min="${min}" max="${max}" step="0.5" value="${price}">
+    </div>
+    <div class="sc-out ${cls}">
+      <div class="big">${pct(margin)}</div>
+      <div class="say">${say}</div>
+      <div class="sub">这批（${c.qty} 件）总毛利 ${money(totalGross)}</div>
+    </div>
+    <div class="floor-line">💡 客户每砍价一块，你的毛利就少一块。守住 <b>${money2(c.floorPrice)}</b> 这条底价，再低就该说「这个价我做不了」。</div>`;
+  $('scRange').addEventListener('input', e=>{ scVal=+e.target.value; renderScBody(A); });
+}
+
+/* ---------- 5. 销售建议 ---------- */
+function viewAdvice(A){
+  const loss=A.filter(x=>x.c.status==='loss').sort((a,b)=>a.c.totalGross-b.c.totalGross);
+  const thin=A.filter(x=>x.c.status==='thin').sort((a,b)=>a.c.margin-b.c.margin);
+  const cows=A.filter(x=>x.c.status==='ok'&&x.c.margin*100>=state.targetMargin).sort((a,b)=>b.c.margin-a.c.margin);
+  let items=[];
+  loss.forEach(x=>items.push(`<div class="todo red"><span class="tag red">必须涨价</span><b>${escapeHtml(x.r.product||'—')}</b> 在亏本（毛利率 ${pct(x.c.margin)}）。<span class="m">涨到 ${money2(x.c.floorPrice)} 以上才不亏，谈不动就停掉这单。</span></div>`));
+  thin.forEach(x=>items.push(`<div class="todo amber"><span class="tag amber">别再降价</span><b>${escapeHtml(x.r.product||'—')}</b> 毛利只剩 ${pct(x.c.margin)}，已贴着红线。<span class="m">这单不能再让价，客户砍价就用底价 ${money2(x.c.floorPrice)} 挡回去。</span></div>`));
+  cows.slice(0,4).forEach(x=>items.push(`<div class="todo ok"><span class="tag ok">主推多卖</span><b>${escapeHtml(x.r.product||'—')}</b> 毛利率 ${pct(x.c.margin)}，很能赚。<span class="m">销售话术往这个产品带，多卖一件多赚 ${money2(x.c.unitGross)}。</span></div>`));
+  if(!items.length) items.push(`<div class="todo ok"><span class="tag ok">保持</span>没有明显要处理的单，整体健康。</div>`);
+  return `<div class="panel"><div class="phd"><h2>给销售的动作清单</h2><span class="muted">按优先级排好了，从上往下做</span></div>${items.join('')}</div>`;
+}
+
+/* ---------- 6. 异常告警 ---------- */
+function viewAlert(A){
+  const loss=A.filter(x=>x.c.status==='loss');
+  const termKilled=A.filter(x=>{ const noTerm=x.c.price-x.c.cost; return x.c.terms>0 && noTerm>0 && x.c.termCost>0 && (noTerm - x.c.termCost)/x.c.price*100 < state.floorMargin && (noTerm)/x.c.price*100 >= state.floorMargin; });
+  const thin=A.filter(x=>x.c.status==='thin');
+  function block(title,ic,list,fmt,emptyTxt){
+    return `<div class="panel"><div class="phd"><h2>${ic} ${title}</h2><span class="muted">${list.length} 个</span></div>
+      ${list.length?list.map(fmt).join(''):`<div class="muted">${emptyTxt}</div>`}</div>`;
+  }
+  const b1=block('亏本（卖一件亏一件）','🩸',loss.sort((a,b)=>a.c.totalGross-b.c.totalGross),
+    x=>`<div class="todo red"><b>${escapeHtml(x.r.product||'—')}</b> ${x.r.customer?'· '+escapeHtml(x.r.customer)+' ':''}<span class="m">售价 ${money2(x.c.price)} < 成本 ${money2(x.c.cost)}${x.c.termCost>0?'+账期':''}，一批亏 <b style="color:var(--red)">${money(-x.c.totalGross)}</b></span></div>`,
+    '没有亏本产品 ✅');
+  const b2=block('账期吃光毛利（本来赚，被账期拖亏/拖薄）','⏳',termKilled,
+    x=>`<div class="todo amber"><b>${escapeHtml(x.r.product||'—')}</b> <span class="m">账期 ${x.r.terms} 天，资金成本 ${money2(x.c.termCost)}/件，把毛利率从 ${((x.c.price-x.c.cost)/x.c.price*100).toFixed(1)}% 拖到 ${pct(x.c.margin)}。→ 缩短账期或加价补回。</span></div>`,
+    '没有被账期拖累的产品');
+  const b3=block('毛利过薄（低过红线 '+state.floorMargin+'%）','⚠️',thin.sort((a,b)=>a.c.margin-b.c.margin),
+    x=>`<div class="todo amber"><b>${escapeHtml(x.r.product||'—')}</b> <span class="m">毛利率仅 ${pct(x.c.margin)}，成本稍涨就亏。守住底价 ${money2(x.c.floorPrice)}。</span></div>`,
+    '没有低过红线的产品');
+  return b1+b2+b3;
+}
+
+/* ---------- editable table ---------- */
+function renderEdit(){
+  const body=$('editBody');
+  body.innerHTML = state.rows.map((r,i)=>{
+    const c=calc(r);
+    const rc = c.status==='loss'?'r-loss':(c.status==='thin'?'r-thin':'');
+    return `<tr class="${rc}">
+      <td class="l"><input class="name" value="${escapeHtml(r.product)}" oninput="upd(${i},'product',this.value)"></td>
+      <td class="l"><input class="name" value="${escapeHtml(r.customer)}" oninput="upd(${i},'customer',this.value)"></td>
+      <td class="l"><input class="name" value="${escapeHtml(r.category)}" oninput="upd(${i},'category',this.value)"></td>
+      <td><input type="number" step="0.01" value="${r.price}" oninput="upd(${i},'price',this.value)"></td>
+      <td><input type="number" step="0.01" value="${r.cost}" oninput="upd(${i},'cost',this.value)"></td>
+      <td><input type="number" value="${r.qty}" oninput="upd(${i},'qty',this.value)"></td>
+      <td><input type="number" value="${r.terms}" oninput="upd(${i},'terms',this.value)"></td>
+      <td><button class="link" onclick="delRow(${i})">✕</button></td>
+    </tr>`;
+  }).join('');
+}
+function upd(i,f,v){ state.rows[i][f]=(f==='product'||f==='customer'||f==='category')?v:v; save();
+  // light refresh: recolor edit row + rerender analysis (not the edit inputs, to keep focus)
+  renderAnalysisOnly();
+}
+let _t=null;
+function renderAnalysisOnly(){ clearTimeout(_t); _t=setTimeout(()=>{ const A=activeRows(); if(!A.length){$('view').innerHTML=emptyState();return;}
+  render(); },250); }
+function addRow(){ state.rows.push(blankRow()); save(); render(); openData(); }
+function delRow(i){ state.rows.splice(i,1); if(!state.rows.length) state.rows=[blankRow()]; save(); render(); }
+function clearAll(){ if(confirm('确定清空全部明细？')){ state.rows=[blankRow()]; save(); render(); } }
+function openData(){ $('dataDetails').open=true; }
+function setParam(){ state.floorMargin=num($('floorMargin').value); state.targetMargin=num($('targetMargin').value); state.capitalRate=num($('capitalRate').value); save(); render(); }
+
+/* ---------- import engine (auto-detect sheet + fuzzy CN/EN columns + confirm) ---------- */
+const COLPAT = {
+  price:    /unit\s*price|selling\s*price|sales\s*price|sale\s*price|list\s*price|^\s*price\s*$|^\s*sp\s*$|单价|售价|零售价|售出价|开单价|报价/i,
+  cost:     /unit\s*cost|purchase\s*price|buying\s*price|cost\s*price|^\s*cost\s*$|^\s*cogs\s*$|^\s*cp\s*$|成本|进价|采购价|进货价|购入价|单位成本|成本价/i,
+  qty:      /quantity|^\s*qty\s*$|^\s*units?\s*$|^\s*pcs\s*$|数量|件数|销量|台数/i,
+  terms:    /credit\s*terms?|payment\s*terms?|^\s*terms\s*$|^\s*dso\s*$|账期|付款期|信用期|收款天|账期天数/i,
+  category: /category|^\s*type\s*$|类别|品类|分类|大类|产品线|系列/i,
+  customer: /customer\s*name|^\s*customer\s*$|^\s*client\s*$|^\s*buyer\s*$|account\s*name|客户名称|客户名|客户|顾客|买家|客商/i,
+  product:  /product\s*name|item\s*name|description|^\s*product\s*$|^\s*item\s*$|^\s*sku\s*$|品名|产品名称|产品|商品|货名|物料名称|名称|品名规格/i,
+};
+const FIELD_ORDER = ['price','cost','qty','terms','category','customer','product'];
+const POS_ORDER   = ['product','customer','category','price','cost','qty','terms'];
+const FIELD_LBL = {product:'产品',customer:'客户',category:'类别',price:'售价',cost:'成本',qty:'数量',terms:'账期'};
+const REQUIRED   = ['product','price','cost'];
+
+function mapHeader(row){
+  const idx={}; FIELD_ORDER.forEach(f=>idx[f]=-1);
+  row.forEach((cell,i)=>{ const s=String(cell).trim(); if(!s) return;
+    for(const f of FIELD_ORDER){ if(idx[f]===-1 && COLPAT[f].test(s)){ idx[f]=i; break; } } });
+  return idx;
+}
+function findHeader(matrix){
+  let best={idx:{},headerIdx:-1,score:0};
+  const scan=Math.min(matrix.length,20);
+  for(let r=0;r<scan;r++){ const idx=mapHeader(matrix[r]);
+    const score=Object.values(idx).filter(v=>v>=0).length;
+    if(score>best.score) best={idx,headerIdx:r,score}; }
+  return best;
+}
+function parseTerms(v){ const s=String(v==null?'':v).trim(); if(!s) return 0;
+  if(/cash|cod|prepaid|现结|现金|预付|即付/i.test(s)) return 0;
+  const m=s.match(/\d+/); return m?+m[0]:0; }
+// score every sheet, pick the one that looks most like a sales/quote line-item table
+function pickSheet(wb){
+  let best=null;
+  wb.SheetNames.forEach(nm=>{
+    const matrix=XLSX.utils.sheet_to_json(wb.Sheets[nm],{header:1,blankrows:false,defval:''}).map(r=>Array.isArray(r)?r:[r]).filter(r=>r.some(c=>String(c).trim()!==''));
+    if(!matrix.length) return;
+    const H=findHeader(matrix);
+    // bonus: must plausibly have price & cost to be a margin table
+    let s=H.score;
+    if(H.idx.price>=0) s+=1.5; if(H.idx.cost>=0) s+=1.5; if(H.idx.product>=0) s+=1;
+    if(!best || s>best.s) best={name:nm,matrix,H,s};
+  });
+  return best;
+}
+// build a pending detection object → drives the confirm modal
+function detect(matrix, fname){
+  matrix=matrix.map(r=>Array.isArray(r)?r:[r]).filter(r=>r.some(c=>String(c).trim()!==''));
+  if(!matrix.length) return null;
+  const H=findHeader(matrix);
+  let idx, headerIdx, headers;
+  if(H.score>=2){ idx={...H.idx}; headerIdx=H.headerIdx; headers=matrix[headerIdx].map(c=>String(c).trim()); }
+  else { idx={}; POS_ORDER.forEach((f,i)=>idx[f]=i); FIELD_ORDER.forEach(f=>{ if(idx[f]==null) idx[f]=-1; });
+    headerIdx=-1; const maxc=Math.max(...matrix.map(r=>r.length));
+    headers=Array.from({length:maxc},(_,i)=>'第'+(i+1)+'列'); }
+  const dataRows=matrix.slice(headerIdx+1);
+  return {fname, idx, headerIdx, headers, dataRows, maxc:headers.length};
+}
+function openMap(det, fname){
+  pending=det; $('mapFile').textContent=fname;
+  const opts=(sel)=>['<option value="-1">— 无 / 不用 —</option>'].concat(
+    pending.headers.map((h,i)=>`<option value="${i}" ${sel===i?'selected':''}>${escapeHtml(h||('第'+(i+1)+'列'))}</option>`)).join('');
+  const sample=(colIdx)=>{ if(colIdx<0) return '';
+    const vals=pending.dataRows.slice(0,3).map(r=>String(r[colIdx]==null?'':r[colIdx]).trim()).filter(v=>v);
+    return vals.length?`例：<b>${vals.map(escapeHtml).join(' · ')}</b>`:''; };
+  $('mapRows').innerHTML = FIELD_ORDER.slice().sort((a,b)=>{
+    const ra=REQUIRED.includes(a)?0:1, rb=REQUIRED.includes(b)?0:1; return ra-rb;
+  }).map(f=>{
+    const miss=REQUIRED.includes(f)&&pending.idx[f]<0;
+    return `<div class="maprow ${miss?'miss':''}" id="mr-${f}">
+      <div class="fld">${FIELD_LBL[f]}${REQUIRED.includes(f)?'<span class="req">必填</span>':''}</div>
+      <div class="pick"><select onchange="mapChange('${f}',this.value)">${opts(pending.idx[f])}</select>
+        <div class="prev" id="prev-${f}">${sample(pending.idx[f])}</div></div>
+    </div>`;
+  }).join('');
+  updateMapWarn();
+  $('mapMask').classList.add('show');
+}
+function mapChange(f,v){ pending.idx[f]=+v;
+  const colIdx=+v; const vals=colIdx<0?[]:pending.dataRows.slice(0,3).map(r=>String(r[colIdx]==null?'':r[colIdx]).trim()).filter(x=>x);
+  $('prev-'+f).innerHTML = vals.length?`例：<b>${vals.map(escapeHtml).join(' · ')}</b>`:'';
+  const mr=$('mr-'+f); if(mr) mr.classList.toggle('miss', REQUIRED.includes(f)&&colIdx<0);
+  updateMapWarn();
+}
+function updateMapWarn(){
+  const missing=REQUIRED.filter(f=>pending.idx[f]<0);
+  const w=$('mapWarn'), btn=$('mapConfirm');
+  // duplicate column check (price==cost etc.)
+  const used={}; let dup=null;
+  FIELD_ORDER.forEach(f=>{ const c=pending.idx[f]; if(c>=0){ if(used[c]) dup=[used[c],f]; else used[c]=f; } });
+  if(missing.length){ w.className='mwarn err'; w.innerHTML=`还差必填列：<b>${missing.map(f=>FIELD_LBL[f]).join('、')}</b> —— 请在上面指一下是哪一列。`; btn.disabled=true; btn.style.opacity=.5; }
+  else if(dup){ w.className='mwarn err'; w.innerHTML=`⚠ <b>${FIELD_LBL[dup[0]]}</b> 和 <b>${FIELD_LBL[dup[1]]}</b> 选到了同一列，请分开。`; btn.disabled=true; btn.style.opacity=.5; }
+  else { w.className='mwarn'; w.innerHTML=`✔ 售价、成本、产品都认到了。核对一下预览值没认反就确认。`; btn.disabled=false; btn.style.opacity=1; }
+}
+function confirmMap(){
+  const idx=pending.idx, added=[];
+  pending.dataRows.forEach(cells=>{
+    const g=f=> idx[f]>=0 ? cells[idx[f]] : undefined;
+    const product=String(g('product')??'').trim();
+    const price=num(g('price')), cost=num(g('cost'));
+    if(!product && !price && !cost) return;
+    if(!price && !cost) return;
+    added.push({ product, customer:String(g('customer')??'').trim(), category:String(g('category')??'').trim(),
+      price, cost, qty:idx.qty>=0?(num(g('qty'))||1):1, terms:idx.terms>=0?parseTerms(g('terms')):0 });
+  });
+  if(!added.length){ $('mapWarn').className='mwarn err'; $('mapWarn').innerHTML='这些列读不出有效数据，请检查选择。'; return; }
+  state.rows=added; save(); closeMap();
+  $('uploadMsg').textContent=`✔ 已透视 ${added.length} 个产品 · 识别列：${FIELD_ORDER.filter(f=>idx[f]>=0).map(f=>FIELD_LBL[f]).join('/')}`;
+  state.tab='overview'; render();
+}
+function closeMap(){ $('mapMask').classList.remove('show'); pending=null; }
+
+function handleFile(file){
+  const um=$('uploadMsg'); if(!file) return;
+  um.textContent='正在读取 '+file.name+' …';
+  const ext=(file.name.split('.').pop()||'').toLowerCase();
+  const reader=new FileReader();
+  reader.onerror=()=>{ um.textContent='读取失败，请重试'; };
+  if(ext==='csv'){
+    reader.onload=e=>{ const matrix=String(e.target.result).split(/\r?\n/).map(l=>splitCsv(l));
+      const det=detect(matrix,file.name); if(!det){ um.textContent='没读到数据'; return; }
+      um.textContent='已识别，请确认列映射…'; openMap(det,file.name); };
+    reader.readAsText(file);
+  }else{
+    if(typeof XLSX==='undefined'){ um.textContent='Excel 解析库未加载（需联网加载 SheetJS）'; return; }
+    reader.onload=e=>{ try{
+      const wb=XLSX.read(new Uint8Array(e.target.result),{type:'array',cellDates:true});
+      const picked=pickSheet(wb);
+      if(!picked){ um.textContent='这个文件里没找到可用的表'; return; }
+      const det=detect(picked.matrix, file.name);
+      if(!det){ um.textContent='没读到数据'; return; }
+      const sheetNote = wb.SheetNames.length>1 ? `（自动选中分页「${picked.name}」）` : '';
+      um.textContent='已识别'+sheetNote+'，请确认列映射…';
+      openMap(det, file.name+(sheetNote||''));
+    }catch(err){ um.textContent='解析 Excel 出错：'+err.message; } };
+    reader.readAsArrayBuffer(file);
+  }
+}
+function splitCsv(line){ const out=[]; let cur='',q=false;
+  for(let i=0;i<line.length;i++){ const ch=line[i];
+    if(q){ if(ch==='"'){ if(line[i+1]==='"'){ cur+='"'; i++; } else q=false; } else cur+=ch; }
+    else { if(ch==='"') q=true; else if(ch===','){ out.push(cur); cur=''; } else cur+=ch; } }
+  out.push(cur); return out.map(s=>s.trim()); }
+function parsePaste(){
+  const txt=$('pasteBox').value.trim();
+  if(!txt){ $('parseMsg').textContent='粘贴框是空的'; return; }
+  const matrix=txt.split(/\r?\n/).map(l=>l.split(/[,\t]/).map(s=>s.trim()));
+  const det=detect(matrix,'粘贴内容'); if(!det){ $('parseMsg').textContent='没读到数据'; return; }
+  $('parseMsg').textContent=''; openMap(det,'粘贴内容');
+}
+(function initDrop(){
+  const drop=$('drop'), input=$('fileInput');
+  drop.addEventListener('click',()=>input.click());
+  input.addEventListener('change',()=>{ if(input.files[0]) handleFile(input.files[0]); input.value=''; });
+  ['dragenter','dragover'].forEach(ev=>drop.addEventListener(ev,e=>{ e.preventDefault(); drop.classList.add('over'); }));
+  ['dragleave','drop'].forEach(ev=>drop.addEventListener(ev,e=>{ e.preventDefault(); drop.classList.remove('over'); }));
+  drop.addEventListener('drop',e=>{ const f=e.dataTransfer.files[0]; if(f) handleFile(f); });
+})();
+
+function loadSample(){
+  state.rows=[
+    {product:'招牌鱼丸',    customer:'大润发超市', category:'火锅料', price:12.00, cost:7.50,  qty:500, terms:60},
+    {product:'手工豆腐',    customer:'大润发超市', category:'豆制品', price:5.00,  cost:3.20,  qty:300, terms:60},
+    {product:'高端刺身拼盘',customer:'日料店B',    category:'高端',   price:45.00, cost:20.00, qty:80,  terms:45},
+    {product:'冷冻水饺',    customer:'连锁餐饮A',  category:'速冻',   price:18.00, cost:15.50, qty:200, terms:90},
+    {product:'鱼豆腐',      customer:'连锁餐饮A',  category:'火锅料', price:8.00,  cost:5.50,  qty:350, terms:90},
+    {product:'代工贴牌',    customer:'ODM客户C',   category:'代工',   price:30.00, cost:27.50, qty:300, terms:75},
+    {product:'平价豆干',    customer:'街边档口',   category:'豆制品', price:4.00,  cost:4.10,  qty:400, terms:0},
+    {product:'特价促销装',  customer:'年终展销会', category:'促销',   price:20.00, cost:21.00, qty:150, terms:0},
+  ];
+  state.tab='overview'; save(); render();
+  $('uploadMsg').textContent='已载入 8 个示例产品';
+}
+
+/* ---------- boot ---------- */
+$('floorMargin').value=state.floorMargin;
+$('targetMargin').value=state.targetMargin;
+$('capitalRate').value=state.capitalRate;
+render();
+</script>
+</body>
+</html>
